@@ -1,21 +1,23 @@
 # encoding=UTF-8
+import argparse
+import os
+import time
+
+import numpy as np
 import torch
 import torch.nn.functional as F
-import numpy as np
-import os
+import torchvision.transforms as transforms
 import torchvision.utils as vutils
 from torch.autograd import Variable
+
 from evaluate.data import test_dataset
-import time
-import torchvision.transforms as transforms
-from model.CTIFNet import  CTIFNet
-import os, argparse
+from model.EMSDIFNet import EMSDIFNet
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--testsize', type=int, default=224, help='test size')
 parser.add_argument('--trainset', type=str, default='DUTS-TR', help='training  dataset')
 parser.add_argument('--mae_model_path', type=str, default='./models/checkpoint/mae_pretrain_vit_large.pth', help='mae pretrain model path')
-parser.add_argument('--pre_model_path', type=str, default='./models/CTIFNet_w_.pth', help='pre-trained model path')
+parser.add_argument('--pre_model_path', type=str, default='./models/EMSDIFNet_w_.pth', help='pre-trained model path')
 parser.add_argument('--dataset_path', type=str, default='./data/TestDatasets', help='test dataset path')
 parser.add_argument('--test_datasets', nargs='+', type=str, default=['DUTS-TE', 'DUT-OMRON', 'ECSSD', 'HKU-IS', 'PASCAL-S'], help='List of test datasets')
 
@@ -24,8 +26,8 @@ print("====================config file is >>>>>>>> "+str(args))
 
 print("Test datasets {} begin!".format(args.test_datasets))
 
-model = CTIFNet(args)
-model.cuda()
+device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+model = EMSDIFNet(args).to(device)
 
 model.load_state_dict(torch.load(args.pre_model_path))
 print("====== load model from {} success! ======".format(args.pre_model_path))
@@ -65,14 +67,14 @@ for i, dataset in enumerate(args.test_datasets):
         image_tran, gt, orignin_image, name = test_loader.load_data()
         gt = np.asarray(gt, np.float32)
         gt /= (gt.max() + 1e-8)
-        image = Variable(image_tran).cuda()
+        image = Variable(image_tran).to(device)
         begin_time = time.time()
-        result_res, result_trans = model(image)
+        outputs = model(image)
+        result_res = outputs['saliency']
         test_end_time = time.time()
         total_test_time +=(test_end_time-begin_time)
 
         result_res = F.interpolate(result_res, size=gt.shape, mode='bilinear', align_corners=False)
-        result_trans = F.interpolate(result_trans, size=gt.shape, mode='bilinear', align_corners=False)
         temp_name = name.split('.png')[0]
         transform = transforms.Compose([
             transforms.ToTensor(),  # range [0, 255] -> [0.0,1.0]

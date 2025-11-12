@@ -14,6 +14,7 @@ class AvgMeter(object):
         self.losses = []
 
     def update(self, val, n=1):
+        val = float(val)
         self.val = val
         self.sum += val * n
         self.count += n
@@ -21,10 +22,7 @@ class AvgMeter(object):
         self.losses.append(val)
 
     def show(self):
-        sum =0
         temps = self.losses[np.maximum(len(self.losses)-self.num, 0):]
-        for t in temps:
-            sum += t.data
-        ave = sum/len(temps)
-
-        return ave
+        if len(temps) == 0:
+            return 0.0
+        return sum(temps) / len(temps)
